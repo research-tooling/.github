@@ -3,20 +3,16 @@
 Tools that let [Claude Code](https://code.claude.com/docs) run and supervise ML experiment sweeps on
 SLURM clusters and shared GPU workstations.
 
-An agent session is a poor scheduler. Polling a queue costs a model turn every few minutes, stops when
-the session ends, and most events in a long sweep (a preempted job, a failed node, a full queue) need
-no judgment at all. These tools therefore split the work. Claude plans the sweep, runs the launch checks
-and handles the failures that need reasoning. A plain supervisor process on your own machine does the
+Our core design decision is a separation of sweep planning and execution. Most execution tasks such as polling a queue, resubmitting a preempted job, or handling a failed node are mechanical and do not require intervention by the supervising agent. In a long-running sweep, they would pollute the agent's context and cost usage by requiring a model turn every few minutes.
+We split the work: Claude plans the sweep, runs the launch checks and handles the failures that need reasoning. A plain supervisor process on a host machine does the
 waiting, resubmits transient failures within a budget, and applies scripted fixes for known crash
-types, such as more memory after a node ran out of it. A person approves each sweep's plan before
-any of its tasks is submitted, and every cancellation. No scripted fix changes a hyperparameter,
-partition or account; the optional headless check-ins are confined by a guard hook whose limits
+types, such as OOM (out of memory). You approve each sweep's plan before any of its tasks is submitted, and every cancellation. No scripted fix changes a hyperparameter,
+partition or account. Headless check-ins are optional and confined by a guard hook whose limits
 [SECURITY.md](https://github.com/research-tooling/hpc-experiments/blob/main/SECURITY.md) states.
 
-We built them for our own research and publish them as a reference implementation.
-Since June 2026, one author's account has run about 15,000 GPU jobs and 45,000 allocated
-GPU-hours on eight SLURM clusters, five of them EuroHPC systems; the largest job array had 420 tasks
-(figures from SLURM accounting, 2 December 2026).
+We built these tools for our own research and publish them as a reference implementation.
+Since June 2026, [Timo Klein](https://github.com/timoklein) has run about 15,000 GPU jobs and 45,000 allocated
+GPU-hours on eight SLURM clusters. The largest job array had 420 tasks, and the longest single sweep ran for approximately 21 days.
 
 | Repository | What it does |
 |---|---|
@@ -24,8 +20,8 @@ GPU-hours on eight SLURM clusters, five of them EuroHPC systems; the largest job
 | [hpc-compute](https://github.com/research-tooling/hpc-compute) | `hpc`, a read-only CLI: running jobs, free GPUs, budget left and grant end dates across every cluster and workstation, in one table. It never submits or cancels anything. |
 
 The two work together. When you do not name a cluster, hpc-experiments puts `hpc`'s live figures
-next to each cluster's GPU type and time limit and marks the clusters that cannot take the sweep;
-Claude recommends one, and you choose.
+next to each cluster's GPU type and time limit and marks the clusters that cannot take the sweep.
+Claude then recommends, and you choose.
 
 ![hpc overview](https://raw.githubusercontent.com/research-tooling/hpc-compute/main/docs/img/overview.svg)
 
